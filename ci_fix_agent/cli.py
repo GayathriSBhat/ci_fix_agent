@@ -24,7 +24,7 @@ from ci_fix_agent.agent.agent import CIFixAgent
 
 app = typer.Typer(
     name="ci-fix",
-    help="🤖 AI-powered GitHub Actions failure analyzer",
+    help="AI-powered GitHub Actions failure analyzer",
     add_completion=False,
 )
 console = Console()

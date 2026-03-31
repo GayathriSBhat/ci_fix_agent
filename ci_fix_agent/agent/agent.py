@@ -146,7 +146,7 @@ class CIFixAgent:
         console.print(Panel(
             f"[bold cyan]{fix.repo}[/bold cyan] / [yellow]{fix.job_name}[/yellow]  "
             f"  Run #{fix.run_id}",
-            title="🔴 CI Failure Analysis",
+            title="CI Failure Analysis",
             border_style="red",
         ))
         console.print(Markdown(fix.raw_response))
