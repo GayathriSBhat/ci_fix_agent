@@ -90,12 +90,47 @@ class CIFixAgent:
             )
         return "\n".join(lines)
 
-    def suggest_fix(
-        self,
-        parsed: ParsedLog,
-        similar_hits: list[dict] = None,
-    ) -> FixSuggestion:
+    def _extract_section(self, text: str, heading: str, single_line: bool = False) -> str:
+        """Extract a markdown section by heading name."""
+        import re
+        pattern = rf"##?\s*\d*\.?\s*\*?\*?{re.escape(heading)}\*?\*?\s*[—\-]?\s*\n(.*?)(?=\n##|\Z)"
+        match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
+        if not match:
+            return "See full response."
+        content = match.group(1).strip()
+        if single_line:
+            return content.split("\n")[0].strip()
+        return content
+
+    def print_suggestion(self, fix: FixSuggestion | None):
+        """Pretty-print a fix suggestion to the terminal."""
+        if fix is None:
+            console.print("[red]No fix suggestion was generated.[/red]")
+            return
+        console.print()
+        console.print(Panel(
+            f"[bold cyan]{fix.repo}[/bold cyan] / [yellow]{fix.job_name}[/yellow]  "
+            f"  Run #{fix.run_id}",
+            title="CI Failure Analysis",
+            border_style="red",
+        ))
+        console.print(Markdown(fix.raw_response))
+        console.print()
+
+    def suggest_fix(self, parsed: ParsedLog, similar_hits: list[dict] = None, dry_run: bool = False) -> FixSuggestion:
         """Call Gemini to generate a fix suggestion for a parsed CI failure."""
+        if dry_run:
+            return FixSuggestion(
+                job_name=parsed.job_name,
+                repo=parsed.repo,
+                run_id=parsed.run_id,
+                root_cause="[DRY RUN] This is a dummy root cause.",
+                fix_steps="[DRY RUN] This is a dummy fix step.",
+                prevention="[DRY RUN] This is a dummy prevention tip.",
+                confidence="High",
+                raw_response="[DRY RUN] No Gemini API call was made.",
+            )
+
         similar_hits = similar_hits or []
 
         prompt = FIX_PROMPT_TEMPLATE.format(
@@ -127,42 +162,3 @@ class CIFixAgent:
             confidence=confidence,
             raw_response=raw,
         )
-
-    def _extract_section(self, text: str, heading: str, single_line: bool = False) -> str:
-        """Extract a markdown section by heading name."""
-        import re
-        pattern = rf"##?\s*\d*\.?\s*\*?\*?{re.escape(heading)}\*?\*?\s*[—\-]?\s*\n(.*?)(?=\n##|\Z)"
-        match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
-        if not match:
-            return "See full response."
-        content = match.group(1).strip()
-        if single_line:
-            return content.split("\n")[0].strip()
-        return content
-
-    def print_suggestion(self, fix: FixSuggestion):
-        """Pretty-print a fix suggestion to the terminal."""
-        console.print()
-        console.print(Panel(
-            f"[bold cyan]{fix.repo}[/bold cyan] / [yellow]{fix.job_name}[/yellow]  "
-            f"  Run #{fix.run_id}",
-            title="CI Failure Analysis",
-            border_style="red",
-        ))
-        console.print(Markdown(fix.raw_response))
-        console.print()
-
-    def suggest_fix(self, parsed: ParsedLog, similar_hits: list[dict] = None, dry_run: bool = False) -> FixSuggestion:
-
-        if dry_run:                  
-            return FixSuggestion(
-                job_name=parsed.job_name,
-                repo=parsed.repo,
-                run_id=parsed.run_id,
-                root_cause="[DRY RUN] This is a dummy root cause.",
-                fix_steps="[DRY RUN] This is a dummy fix step.",
-                prevention="[DRY RUN] This is a dummy prevention tip.",
-                confidence="High",
-                raw_response="[DRY RUN] No Gemini API call was made.",
-            )
-        
